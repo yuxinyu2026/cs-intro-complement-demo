@@ -120,6 +120,8 @@ q9r8s7t [组长]   docs: 完善 README 与最终版需求文档
 
 **冲突解决记录**：见 PR #__ / commit `x1y2z3w`（截图见 `images/conflict.png`）
 
+**协作记录更正**：2026-11-24 的 `47103de Update team member name in README` 由组员直接推送到 `main`，既未走 PR，提交信息也不符合「类型: 中文简述」规范。按 [`docs/团队协作手册.md`](docs/团队协作手册.md) 第八章「不回退，补一次规范的分支 + PR」的要求，已在本分支 `docs/李国标-更正贡献者名单` 重新提交一次规范变更（`docs: 更正贡献者名单的提交方式并补协作记录`），等待组长 Review 后以 Merge commit 合并。
+
 ---
 
 ## 六、贡献者名单
