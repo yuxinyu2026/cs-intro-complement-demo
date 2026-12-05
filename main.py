@@ -273,7 +273,6 @@ class ComplementApp:
                     self.log.insert(tk.END, f"\n-- {v} 的求补过程 --\n")
                     for s in to_twos_complement_steps(v, self.result["width"]):
                         self.log.insert(tk.END, f"{s['title']}：{bits_to_str(s['bits'])}  {s['note']}\n")
-                    break
 
 
 def main():
