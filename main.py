@@ -37,7 +37,7 @@ class ComplementApp:
 
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("补码加减法运算模拟器")
+        self.root.title("补码加减法运算模拟器 v1.0")
         self.root.geometry(f"{WIN_W}x{WIN_H}")
         self.root.configure(bg=COLOR_BG)
 
