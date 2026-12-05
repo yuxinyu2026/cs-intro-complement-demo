@@ -126,7 +126,23 @@ bbbf6c4 [组长]     chore: 初始化仓库结构（文档 / 核心引擎 / 对�
 | `docs/李国标-更正贡献者名单` | 李国标 | README 协作记录更正 | 已合并 |
 | `xhl1177-patch-1` | 谢浩雷 | 网页编辑生成的临时分支 | 已合并 |
 
-**冲突解决记录**：待 D5 演练后补（将写入 PR 编号、commit hash 与 `images/conflict.png` 截图）
+**冲突解决记录（D5 并行开发演练，2026-12-05）**
+
+模拟两名成员同时修改主窗口标题：分支 `feature/simulate-ui-a`（标题加版本号）先合并入 `main`，
+随后 `feature/simulate-ui-b`（标题改为"演示系统"）合并时在同一行触发冲突：
+
+```text
+<<<<<<< HEAD
+        self.root.title("补码加减法运算模拟器 v1.0")
+=======
+        self.root.title("补码加减法演示系统")
+>>>>>>> feature/simulate-ui-b
+```
+
+处理：双方协商保留带版本号的标题，删除 `<<<<<<<` / `=======` / `>>>>>>>` 三行标记，`python -m py_compile main.py` 通过后提交：
+
+- 解决提交：`f6d6e37` — `fix: 解决 main 与 feature/simulate-ui-b 在窗口标题处的冲突`
+- 冲突现场：![合并冲突](images/conflict.png)
 
 > 完整的 PR 记录、缺陷修复过程、分支使用情况与提交统计，见 **[docs/协作记录.md](docs/协作记录.md)**（供评阅老师核对）。
 
