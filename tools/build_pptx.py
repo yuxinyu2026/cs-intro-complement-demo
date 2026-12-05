@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """生成答辩演示 PPT（12 页，16:9）。
 
 运行： python tools/build_pptx.py
@@ -212,7 +212,7 @@ def build():
     bullets(s, Inches(0.95), Inches(3.15), Inches(11.4), Inches(2.6), [
         "课程：计算机与专业基础研讨 · 期末大作业答辩",
         "技术栈：Python 3.8+ / tkinter / 纯标准库、零第三方依赖",
-        "小组成员：郁鑫宇 · 李国标 · 谢浩雷 · fishbing99 · Lijiale-Hub",
+        "小组成员：郁鑫宇 · 李国标 · 谢浩雷 · 冯思杭 · 李家乐",
     ], size=18, space=14)
 
     tb = s.shapes.add_textbox(Inches(0.95), Inches(6.35), Inches(6), Inches(0.4))
@@ -437,8 +437,8 @@ def build():
         ["郁鑫宇", "项目负责人 / 核心算法", "state 接口、求补与加法引擎、对拍脚本、合并与冲突"],
         ["李国标", "UI / 交互设计", "窗口布局、输入区、位格面板、DPI 字体自适应"],
         ["谢浩雷", "可视化 / 渲染", "位格绘制、进位标记、结果与溢出状态行"],
-        ["fishbing99", "文档 / 答辩演示", "设计文档统稿、AI 日志、PPT 与现场讲解"],
-        ["Lijiale-Hub", "测试 / 质量保障", "测试用例、缺陷表、对拍结果归档、素材整理"],
+        ["冯思杭", "文档 / 答辩演示", "设计文档统稿、AI 日志、PPT 与现场讲解"],
+        ["李家乐", "测试 / 质量保障", "测试用例、缺陷表、对拍结果归档、素材整理"],
     ], col_w=[1.6, 2.9, 7.2], header_size=14.5, body_size=13.5, row_h=0.66)
     tb = s.shapes.add_textbox(Inches(0.75), Inches(6.35), Inches(11.5), Inches(0.5))
     tf = tb.text_frame
