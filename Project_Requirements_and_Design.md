@@ -113,12 +113,12 @@ state = {
 
 | 编号 | 功能 | 用户可见表现 | 实现位置 |
 |---|---|---|---|
-| F1 | 双位宽切换 | 下拉选 8 / 16 位，切换后立即重算；位格数量、可表示范围同步变化；越界输入弹窗提示 | `main.py` `_build_input_area` / `calculate` |
+| F1 | 双位宽切换 | 下拉选 8 / 16 位，切换后立即重算；位格数量、可表示范围同步变化；越界输入弹窗提示 | `ui/layout.py` `_build_header` / `main.py` `calculate` |
 | F2 | 求补过程演示 | 负数在日志区展开"写原码 → 数值位取反 → 末位加一"三步；最小负数给出"无原码表示"特例说明 | `core/bitops.py` `to_twos_complement_steps`，`main.py` `refresh_log` |
 | F3 | 按位相加与进位链 | Canvas 三行位格（a / b / 和），当前位黄色高亮；位间 `↑` 表示有进位、`·` 表示无进位 | `main.py` `draw_steps` |
 | F4 | 单步浏览 | 上一步 / 下一步 / 全部展开三个按钮；8 位共 12 步、16 位共 20 步；右下角显示"第 x / N 步" | `core/bitops.py` `add_steps` 的 `steps`，`main.py` `next_step` / `prev_step` / `show_all` |
 | F5 | 溢出判定与提示 | 末步显示 `C_out`、`C_n-1` 与异或结果；溢出时红字"结果不可信"，未溢出时绿字显示结果 | `core/bitops.py` `add_steps`，`main.py` `draw_steps` |
-| F6 | 步骤日志 | 底部日志区输出当前步骤的中文说明，并附负数求补全过程，可滚动、可复制 | `main.py` `refresh_log` |
+| F6 | 步骤日志 | 右侧日志区输出当前步骤的中文说明，并附负数求补全过程，可滚动、可复制 | `ui/layout.py` + `main.py` `refresh_log` |
 
 **功能说明**
 
@@ -150,11 +150,13 @@ state = {
 
 | 区域 | 展示内容 |
 |---|---|
-| 顶部 | 标题 + 输入区：`a`、`b` 输入框、位宽下拉、计算 / 重置按钮 |
-| 中部 | Canvas 位格面板：`a`、`b`、`和` 三行位格，当前位高亮，位间标注进位 |
-| 中下 | 结果行：未溢出为绿色"结果 = x（补码 …）"，溢出为红色"溢出！… 结果不可信" |
-| 底部 | 步骤日志：当前步骤说明 + 负数求补全过程，可滚动 |
+| 顶部 | 标题 + 输入区：`a`、`b` 输入框、位宽下拉、计算 / 重置按钮；第二行显示非法输入的红色提示 |
+| 中部（左） | Canvas 位格面板：`a`、`b`、`和` 三行位格，当前位高亮，位间标注进位；随窗口拉伸自动缩放 |
+| 中部（下） | 结果行：未溢出为绿色"结果 = x（补码 …）"，溢出为红色"溢出！… 结果不可信" |
+| 右侧 | 步骤日志：当前步骤说明 + 负数求补全过程，可滚动、可复制（固定宽度 368px） |
 | 最底部 | 控制条：上一步 / 下一步 / 全部展开，右侧显示"第 x / N 步" |
+
+布局统一用 `grid` 管理（同一容器内不与 `pack` 混用，避免 `TclError`）；窗口拉伸时 Canvas 通过 `<Configure>` 重绘，位格按画布宽度重新计算格子大小。字体统一使用 `Microsoft YaHei UI`，字号按 `tk.call('tk','scaling')` 换算并限幅 `max(0.8, min(2.0, scale))`，避免 125% / 150% 缩放下字号炸掉；非法输入由 `ui/validation.py` 拦截，输入框标红并弹出提示，程序不崩溃。
 
 ### 4.4 界面截图
 
@@ -168,6 +170,10 @@ state = {
 16 位模式（`-300 + 258`）：
 
 ![16 位模式](images/main_ui_16bit.png)
+
+非法输入（`a = abc`）被拦截：输入框标红、输入区第二行给出红色说明，同时弹出原生提示框，程序保持上一次的有效结果、不崩溃：
+
+![非法输入提示](images/invalid_input.png)
 
 ---
 
@@ -187,19 +193,24 @@ state = {
 ### 5.2 代码结构
 
 ```text
-├── main.py                          # 入口 + 界面布局 + Canvas 渲染
+├── main.py                          # 入口：组装界面 + 调用 core + Canvas 渲染
+├── ui/                              # 界面层（李国标）
+│   ├── layout.py                    # 主窗口三区布局：顶部输入 / 中部画布 / 右侧日志
+│   ├── theme.py                     # 颜色、Microsoft YaHei UI 字体、DPI 缩放与 ttk 样式
+│   └── validation.py                # 输入校验（非数字 / 越界），抛出 InputError
 ├── core/bitops.py                   # 位运算引擎（无界面依赖，可单独运行自测）
 ├── tests/verify.py                  # 对拍脚本（8 位全组合 / 16 位抽样）
 ├── tests/cases.md / bugs.md         # 测试用例表与缺陷表
 ├── docs/                            # 协作手册、任务分工、演示材料
 ├── images/                          # 界面截图、对拍结果、冲突现场
-├── tools/shoot.py                   # 一键生成界面截图（PrintWindow）
+├── tools/shoot.py                   # 一键生成界面截图（PrintWindow，需 Pillow）
+├── tools/shoot_ui.py                # UI 岗截图脚本（纯标准库，输出 1250×760）
 ├── Project_Requirements_and_Design.md
 ├── AI_Prompts_Log.md
 └── README.md
 ```
 
-层次划分上，`core/bitops.py` 是纯算法层，不导入 `tkinter`，可被测试脚本直接调用；`main.py` 同时承担界面层与渲染层职责，只消费 `add_steps()` 返回的 `state`，不参与任何算法计算。`ui/`、`viz/` 目录目前保留了后续拆分时的接口约定文档。
+层次划分上，`core/bitops.py` 是纯算法层，不导入 `tkinter`，可被测试脚本直接调用；`ui/` 只搭界面并暴露控件句柄（输入框、位宽下拉、Canvas、日志、按钮），`main.py` 负责把两者接起来并消费 `add_steps()` 返回的 `state` 绘制位格，不在界面层参与任何算法计算。`viz/` 目录目前保留位格渲染拆分时的接口约定文档。
 
 ### 5.3 正确性保障
 
