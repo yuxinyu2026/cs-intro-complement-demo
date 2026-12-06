@@ -21,6 +21,7 @@ except Exception:                       # noqa: BLE001
     sys.exit(1)
 
 from core.bitops import add_steps, bits_to_str, to_twos_complement_steps
+from viz.anim import TapeRenderer
 
 WIN_W, WIN_H = 1250, 760
 COLOR_BG = "#F5F7FA"
@@ -49,10 +50,12 @@ class ComplementApp:
 
         self.result = None              # 当前 add_steps() 的返回值
         self.step_index = 0             # 当前播放到第几步
+        self._play_after_id = None
 
         self._build_style()
         self._build_input_area()
         self._build_canvas_area()
+        self.renderer = TapeRenderer(self.canvas)
         self._build_log_area()
         self._build_control_bar()
 
@@ -131,6 +134,13 @@ class ComplementApp:
         self.btn_next = ttk.Button(bar, text="下一步", command=self.next_step)
         self.btn_next.pack(side=tk.LEFT, padx=6)
         ttk.Button(bar, text="全部展开", command=self.show_all).pack(side=tk.LEFT)
+        self.btn_play = ttk.Button(bar, text="自动播放", command=self.toggle_play)
+        self.btn_play.pack(side=tk.LEFT, padx=(6, 12))
+        ttk.Label(bar, text="速度").pack(side=tk.LEFT)
+        self.speed_var = tk.IntVar(value=600)
+        self.speed = ttk.Scale(bar, from_=1200, to=150, variable=self.speed_var,
+                               command=lambda _v: None, length=120)
+        self.speed.pack(side=tk.LEFT, padx=6)
 
         self.status_var = tk.StringVar(value="")
         self.status = ttk.Label(bar, textvariable=self.status_var, font=self._font(11, bold=True))
@@ -138,6 +148,7 @@ class ComplementApp:
 
     # ------------------------------------------------------------ 业务逻辑
     def calculate(self):
+        self.pause_playback()
         try:
             a = int(self.entry_a.get().strip())
             b = int(self.entry_b.get().strip())
@@ -165,6 +176,7 @@ class ComplementApp:
         self.calculate()
 
     def next_step(self):
+        self.pause_playback()
         if not self.result:
             return
         if self.step_index < len(self.result["steps"]) - 1:
@@ -173,6 +185,7 @@ class ComplementApp:
             self.refresh_log()
 
     def prev_step(self):
+        self.pause_playback()
         if not self.result:
             return
         if self.step_index > 0:
@@ -181,11 +194,45 @@ class ComplementApp:
             self.refresh_log()
 
     def show_all(self):
+        self.pause_playback()
         if not self.result:
             return
         self.step_index = len(self.result["steps"]) - 1
         self.draw_steps()
         self.refresh_log()
+
+    def toggle_play(self):
+        if self._play_after_id is not None:
+            self.pause_playback()
+            return
+        if not self.result:
+            return
+        if self.step_index >= len(self.result["steps"]) - 1:
+            self.step_index = 0
+        self.btn_play.configure(text="暂停")
+        self._play_next()
+
+    def _play_next(self):
+        if not self.result:
+            self.pause_playback()
+            return
+        if self.step_index >= len(self.result["steps"]) - 1:
+            self.pause_playback()
+            return
+        self.step_index += 1
+        self.draw_steps()
+        self.refresh_log()
+        self._play_after_id = self.root.after(max(100, int(self.speed_var.get())), self._play_next)
+
+    def pause_playback(self):
+        if self._play_after_id is not None:
+            try:
+                self.root.after_cancel(self._play_after_id)
+            except tk.TclError:
+                pass
+            self._play_after_id = None
+        if hasattr(self, "btn_play"):
+            self.btn_play.configure(text="自动播放")
 
     # ------------------------------------------------------------ 渲染
     def draw_steps(self):
@@ -194,6 +241,9 @@ class ComplementApp:
         c.delete("all")
         if not self.result:
             return
+
+        self.renderer.draw(self.result, self.step_index)
+        return
 
         step = self.result["steps"][self.step_index]
         width = self.result["width"]
