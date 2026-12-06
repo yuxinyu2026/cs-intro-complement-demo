@@ -18,6 +18,12 @@ import os
 import random
 import sys
 
+# Windows 默认 GBK 控制台打印 ✅ 会抛 UnicodeEncodeError，强制 UTF-8 输出
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:  # noqa: BLE001
+    pass
+
 # 允许从项目根目录直接运行：python tests/verify.py
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
