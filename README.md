@@ -51,7 +51,12 @@
 * **操作系统**：Windows 10/11（macOS / Linux 亦可）
 * **Python**：3.8 及以上
 * **图形库**：`tkinter`（Python 自带，**不需要 pip 安装**）
-* **第三方依赖**：无
+* **第三方依赖**：无（运行程序只需要标准库）
+
+> **注：`tools/` 目录是开发期辅助脚本，不属于运行依赖。**
+> - `tools/shoot_ui.py`、`tools/shoot.py`：纯标准库截图脚本（GDI + zlib 手写 PNG）
+> - `tools/build_pptx.py`：生成答辩 PPT，需要 `python-pptx`（`pip install python-pptx`）
+> 不安装这些包也完全不影响 `python main.py` 运行。
 
 ---
 
