@@ -1,82 +1,97 @@
-# ui/ 目录说明（李国标负责）
+# ui/ 目录说明（李国标负责 · UI / 交互）
 
-这个目录放**界面层**代码：窗口、控件、布局、事件绑定。
-**不要**在这里写算法，也不要画位格（位格归 `viz/`）。
+> 状态：**已交付**（分支 `feature/liguobiao-ui`）。界面层只搭界面、收输入、暴露句柄；
+> 算法在 `core/bitops.py`，位格渲染由 `main.py` 消费 `add_steps()` 的 state 完成。
 
-## 一、你现在要产出的文件
+## 一、文件
 
-```
+```text
 ui/
-├── __init__.py       # 空文件即可
-├── layout.py         # 主窗口与控件（你的主要产出）
-└── theme.py          # 可选：颜色、字号、间距集中管理
+├── __init__.py       # 包说明
+├── layout.py         # 主窗口 1250×760 三区布局：顶部输入 / 中部 Canvas / 右侧日志
+├── theme.py          # 颜色、Microsoft YaHei UI 字体、DPI 缩放、ttk 样式
+└── validation.py     # 输入校验：非数字、超出 8/16 位范围 -> InputError
 ```
 
-## 二、接口约定（照这个写，组长好集成）
+`main.py` 里的 `ComplementApp` 持有 `AppLayout`，把控件与业务接起来；截图脚本是
+`tools/shoot_ui.py`（纯标准库，一次生成主界面 / 非法输入 / 16 位模式等截图）。
+
+## 二、对外句柄（main.py / 截图脚本按名字取）
+
+| 属性 | 类型 | 用途 |
+|---|---|---|
+| `entry_a` / `entry_b` | `ttk.Entry` | 两个操作数输入框（右对齐） |
+| `width_var` / `width_box` | `StringVar` / `ttk.Combobox` | 位宽 8 / 16 |
+| `btn_calc` / `btn_reset` | `ttk.Button` | 计算 / 重置 |
+| `canvas` | `tk.Canvas` | 位格画布，渲染层只往这里画 |
+| `log` | `tk.Text` | 右侧步骤日志，可滚动、可复制 |
+| `btn_prev` / `btn_next` / `btn_all` | `ttk.Button` | 单步控制 |
+| `status_var` / `status_label` | `StringVar` / `ttk.Label` | 底部“第 x / N 步” |
+| `show_error()` / `clear_error()` | 方法 | 红字提示 + 输入框标红 / 撤销 |
+| `set_status()` | 方法 | 更新步数，溢出时切红色样式 |
+
+界面层**不判断溢出**，只负责把 `main.py` 传进来的文案显示出来。
+
+## 三、DPI 字体自适应（theme.py）
 
 ```python
-# ui/layout.py 建议结构
-import tkinter as tk
-from tkinter import ttk
-
-
-class AppLayout:
-    """只负责搭界面、暴露控件句柄，不处理业务。"""
-
-    def __init__(self, root: tk.Tk):
-        self.root = root
-        self._setup_window()     # 1250x760、标题、背景色
-        self._build_inputs()     # entry_a / entry_b / width_box / buttons
-        self._build_canvas()     # 暴露 self.canvas 给 viz 层画
-        self._build_log()        # 暴露 self.log (tk.Text)
-        self._build_controls()   # 上一步/下一步/自动播放/速度
-
-    def _setup_window(self): ...
-    def _build_inputs(self): ...
-    def _build_canvas(self): ...
-    def _build_log(self): ...
-    def _build_controls(self): ...
-```
-
-**关键点：界面层只暴露句柄，不判断"溢出没溢出"**，那些都问 `core.bitops.add_steps()`。
-
-## 三、DPI 字体自适应的正确写法
-
-```python
-try:
-    scale = float(root.tk.call("tk", "scaling")) / 1.33   # 1.33 是 Windows 100% 的基准
-    scale = max(0.8, min(2.0, scale))                    # 必须限幅，否则 150% 缩放下字体炸掉
-except Exception:
-    scale = 1.0
+scale = float(root.tk.call("tk", "scaling")) / 1.33   # 1.33 是 Windows 100% 的基准
+scale = max(0.8, min(2.0, scale))                    # 必须限幅，否则 150% 下字体炸掉
 
 def font(size, bold=False):
-    s = max(8, int(round(size * scale)))
-    return ("Microsoft YaHei UI", s, "bold" if bold else "normal")
+    px = max(8, int(round(size * scale)))
+    return ("Microsoft YaHei UI", px, "bold" if bold else "normal")
 ```
 
-## 四、三个必须避开的坑
+所有控件（含 Canvas 文字、日志、下拉列表）都走 `Theme.font()`，中文统一
+`Microsoft YaHei UI`，位串用 `Consolas` 等宽对齐。
 
-1. **`pack` 和 `grid` 不能在同一父容器混用** —— 会抛 `TclError: cannot use geometry manager pack inside ... already has slaves managed by grid`。建议全局统一用 `grid`。
-2. **输入校验**：`int(entry.get())` 要包在 `try/except ValueError` 里；超出 `-128~127`（8 位）或 `-32768~32767`（16 位）要弹 `messagebox.showerror`，不能让它崩。
-3. **窗口拉伸**：Canvas 用 `fill=tk.BOTH, expand=True`，并绑 `<Configure>` 触发重绘，否则拖大窗口时画面不动。
+## 四、输入校验（validation.py）
 
-## 五、交付指标
+* 只接受 `^[+-]?\d+$`：空串、`abc`、`1.5`、`1e3` 都抛 `InputError`；
+* 按位宽检查范围：8 位 `-128 ~ 127`，16 位 `-32768 ~ 32767`；
+* `main.py` 捕获后调用 `layout.show_error()` 标红 + `messagebox.showerror()` 弹提示，
+  保留上一次的有效结果，程序不崩。
 
-| 项 | 验收方式 |
+## 五、三个坑的处理
+
+1. **`pack` / `grid` 不混用**：`ui/layout.py` 全文件只用 `grid`（`Select-String` 可验证无 `.pack(`）；
+2. **不改 `core/`**：只调用 `add_steps()` / `to_twos_complement_steps()`，范围常量只用于提示文案；
+3. **拉伸自适应**：Canvas 放在 `weight=1` 的容器里并 `sticky="nsew"`，`main.py` 绑 `<Configure>`
+   做 45ms 防抖重绘；窗口 `minsize(1000, 640)` 防止拖太小。
+
+另外：日志 `tk.Text` 的 Tab 被重定向到下一个控件（`_wire_tab_order`），不会往日志里插制表符。
+
+## 六、截图（已入库）
+
+| 文件 | 内容 |
 |---|---|
-| 能起窗口 | `python main.py` 无 traceback |
-| 拉伸不崩 | 拖边缘放大缩小，控件不错位、画布跟着变 |
-| 输入校验 | 输入 `abc` 或 `999` 有提示且不崩 |
-| 截图 3 张 | `images/main_ui.png`、`images/invalid_input.png`、`images/width16.png` |
-| PR 规范 | 标题 `feat(ui): ...`，描述里贴截图 |
+| `images/main_ui.png` | 主界面：`-5 + 3`，8 位，展开到末步（右侧日志 + 位格） |
+| `images/invalid_input.png` | 非法输入：`a = abc`，输入框标红 + 红字提示 + 原生弹窗 |
+| `images/main_ui_16bit.png` | 16 位模式：`-300 + 258` |
+| `images/width16.png` | 同 16 位模式（`ui/README` 约定名，内容一致） |
+| `images/main_ui_overflow.png` | 溢出：`100 + 100`，红色“结果不可信” |
+| `images/twos_complement_steps.png` | 单步：第 2 步，展示 -5 的求补 |
 
-## 六、起步命令
+重新生成：
 
 ```bash
-git checkout main && git pull
-git checkout -b feature/liguobiao-ui
-# 先写 ui/__init__.py（空）和 ui/layout.py 骨架
-git add ui/
-git commit -m "feat(ui): 搭建主窗口三区布局骨架"
-git push -u origin feature/liguobiao-ui
+python tools/shoot_ui.py
 ```
+
+脚本会声明 DPI 感知并把 Tk 缩放固定回 100% 基准，输出就是 1250×760 的窗口客户区，
+不会因本机 125% 缩放变成 1565×990 的放大截图。
+
+## 七、自测清单
+
+```bash
+python main.py                 # 窗口正常打开
+python -m py_compile ui/layout.py ui/theme.py ui/validation.py main.py
+python tools/shoot_ui.py       # 6 张截图重新生成
+```
+
+- [x] `python main.py` 起窗口无 traceback
+- [x] 拖边缘放大 / 缩小，位格跟着重排、不错位
+- [x] `abc`、`200`、空值都有提示且不崩
+- [x] 8 / 16 位切换正常，范围提示同步
+- [x] 3 张交付截图进 `images/`
