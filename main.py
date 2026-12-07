@@ -27,6 +27,7 @@ from core.bitops import add_steps, bits_to_str, to_twos_complement_steps
 from ui import theme as theme_mod
 from ui.layout import AppLayout
 from ui.validation import InputError, validate_inputs
+from viz.anim import TapeRenderer
 
 COLORS = theme_mod.COLORS
 
@@ -52,6 +53,8 @@ class ComplementApp:
         self.result = None                    # 最近一次 add_steps() 的返回值
         self.step_index = 0                   # 当前播放到第几步
         self._redraw_job = None               # <Configure> 重绘的防抖句柄
+        self.renderer = TapeRenderer(self.canvas)   # 可视化岗提供的渲染器
+        self._play_after_id = None            # 自动播放的 after 句柄
 
         self._bind_events()
         self._configure_log_tags()
@@ -64,6 +67,8 @@ class ComplementApp:
         self.ui.btn_prev.configure(command=self.prev_step)
         self.ui.btn_next.configure(command=self.next_step)
         self.ui.btn_all.configure(command=self.show_all)
+        if hasattr(self.ui, "btn_play"):
+            self.ui.btn_play.configure(command=self.toggle_play)
 
         # 位宽下拉一改就重算（越界时走弹窗，不崩）
         self.width_box.bind("<<ComboboxSelected>>", lambda _e: self.calculate())
@@ -111,6 +116,7 @@ class ComplementApp:
 
     # ------------------------------------------------------------ 业务
     def calculate(self) -> None:
+        self.pause_playback()
         """校验输入 -> 调 add_steps() -> 画图 + 写日志。非法输入弹提示、保持旧画面。"""
         try:
             a, b, width = validate_inputs(
@@ -145,6 +151,7 @@ class ComplementApp:
         self.calculate()
 
     def next_step(self) -> None:
+        self.pause_playback()
         if not self.result:
             return
         if self.step_index < len(self.result["steps"]) - 1:
@@ -153,6 +160,7 @@ class ComplementApp:
             self.refresh_log()
 
     def prev_step(self) -> None:
+        self.pause_playback()
         if not self.result:
             return
         if self.step_index > 0:
@@ -161,6 +169,7 @@ class ComplementApp:
             self.refresh_log()
 
     def show_all(self) -> None:
+        self.pause_playback()
         if not self.result:
             return
         self.step_index = len(self.result["steps"]) - 1
@@ -169,86 +178,48 @@ class ComplementApp:
 
     # ------------------------------------------------------------ 渲染
     def draw_steps(self) -> None:
-        """把当前步骤的三行位格画到 Canvas：a / b / 和，带高亮与进位标记。"""
-        c = self.canvas
-        c.delete("all")
+        """把当前步骤交给 viz.TapeRenderer 绘制（可视化岗实现）。"""
+        self.canvas.delete("all")
         if not self.result:
             return
+        self.renderer.draw(self.result, self.step_index)
 
-        step = self.result["steps"][self.step_index]
-        width = self.result["width"]
-        total_steps = len(self.result["steps"])
+    # ------------------------------------------------------------ 自动播放
+    def toggle_play(self) -> None:
+        """自动播放 / 暂停。"""
+        if self._play_after_id is not None:
+            self.pause_playback()
+            return
+        if not self.result:
+            return
+        if self.step_index >= len(self.result["steps"]) - 1:
+            self.step_index = 0
+        if hasattr(self.ui, "btn_play"):
+            self.ui.btn_play.configure(text="暂停")
+        self._play_next()
 
-        # 画布尺寸每次重绘都重新取 -> 窗口拉大拉小，位格跟着重新排布
-        cw = max(c.winfo_width(), 520)
-        ch = max(c.winfo_height(), 300)
+    def _play_next(self) -> None:
+        if not self.result or self.step_index >= len(self.result["steps"]) - 1:
+            self.pause_playback()
+            return
+        self.step_index += 1
+        self.draw_steps()
+        self.refresh_log()
+        speed = self.ui.speed_var.get() if hasattr(self.ui, "speed_var") else 600
+        self._play_after_id = self.root.after(max(100, int(speed)), self._play_next)
 
-        cell = min(56, int((cw - 140) / max(width, 8)))
-        cell = max(cell, 26)
-        gap = 2
-        total_w = width * (cell + gap)
-        x0 = max(10, (cw - total_w) // 2)
-        row_y = [ch * 0.17, ch * 0.39, ch * 0.64]
-
-        labels = [
-            ("a", step["a_bits"]),
-            ("b", step["b_bits"]),
-            ("和", step["sum_bits"]),
-        ]
-        highlight = step.get("highlight")
-
-        for row, (name, bits) in enumerate(labels):
-            y = row_y[row]
-            c.create_text(x0 - 24, y + cell / 2, text=name,
-                          font=self.theme.font(12, bold=True),
-                          fill=COLORS["muted"])
-            for i in range(width):
-                x = x0 + i * (cell + gap)
-                bit = bits[i] if bits and i < len(bits) else None
-
-                if bit is None:
-                    fill = COLORS["cell_empty"]
-                else:
-                    fill = COLORS["card"]
-                if row == 2 and highlight is not None and i == highlight:
-                    fill = COLORS["cell_hi"]
-                outline = COLORS["accent"] if (row == 2 and bit is not None) else "#D5DBE3"
-
-                c.create_rectangle(x, y, x + cell, y + cell,
-                                   fill=fill, outline=outline, width=2)
-                c.create_text(x + cell / 2, y + cell / 2,
-                              text="" if bit is None else str(bit),
-                              font=self.theme.font(int(cell * 0.42), bold=True, mono=True),
-                              fill=COLORS["text"])
-
-        # 进位链：画在 b 行与“和”行之间；↑ 表示有进位，· 表示没有
-        carries = step.get("carry_bits")
-        if carries:
-            y_arrow = row_y[1] + cell + 20
-            for i in range(width - 1):
-                cin = carries[width - 1 - (i + 1)] if i + 1 < len(carries) else 0
-                x = x0 + (i + 1) * (cell + gap)
-                color = COLORS["accent"] if cin else "#C9D1DA"
-                c.create_text(x - gap / 2, y_arrow,
-                              text="↑" if cin else "·",
-                              font=self.theme.font(10, mono=True),
-                              fill=color)
-
-        # 底部结果行：未溢出绿色给结果，溢出红色提示“结果不可信”
-        is_last = self.step_index >= total_steps - 1
-        if is_last:
-            if self.result["overflow"]:
-                text = f"溢出！{self.result['overflow_reason']}  →  结果不可信"
-                color = COLORS["overflow"]
-            else:
-                text = (f"结果 = {self.result['result_signed']}"
-                        f"（补码 {bits_to_str(self.result['sum_bits'])}）")
-                color = COLORS["ok"]
-            c.create_text(cw / 2, ch * 0.90, text=text,
-                          font=self.theme.font(14, bold=True), fill=color)
-
-        self.ui.set_status(f"第 {self.step_index + 1}/{total_steps} 步 · {width} 位",
-                           alert=bool(is_last and self.result["overflow"]))
+    def pause_playback(self) -> None:
+        if self._play_after_id is not None:
+            try:
+                self.root.after_cancel(self._play_after_id)
+            except tk.TclError:
+                pass
+            self._play_after_id = None
+        if hasattr(self.ui, "btn_play"):
+            try:
+                self.ui.btn_play.configure(text="自动播放")
+            except tk.TclError:
+                pass
 
     def refresh_log(self) -> None:
         """右侧步骤日志：当前步骤说明 + 负数的求补全过程。"""

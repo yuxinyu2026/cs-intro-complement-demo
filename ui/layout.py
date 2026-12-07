@@ -184,7 +184,7 @@ class AppLayout:
     def _build_footer(self) -> None:
         footer = ttk.Frame(self.root, style="TFrame", padding=(18, 2, 18, 12))
         footer.grid(row=2, column=0, sticky="ew")
-        footer.columnconfigure(3, weight=1)     # 弹簧：步数贴在右侧
+        footer.columnconfigure(6, weight=1)     # 弹簧：步数贴在右侧
 
         self.btn_prev = ttk.Button(footer, text="上一步")
         self.btn_prev.grid(row=0, column=0)
@@ -193,10 +193,19 @@ class AppLayout:
         self.btn_all = ttk.Button(footer, text="全部展开")
         self.btn_all.grid(row=0, column=2, padx=(8, 0))
 
+        # 自动播放 + 调速（可视化岗 viz/anim.py 的播放能力）
+        self.btn_play = ttk.Button(footer, text="自动播放")
+        self.btn_play.grid(row=0, column=3, padx=(12, 0))
+        ttk.Label(footer, text="速度", style="TLabel").grid(row=0, column=4, padx=(12, 4))
+        self.speed_var = tk.IntVar(value=600)
+        self.speed_scale = ttk.Scale(footer, from_=1200, to=150, variable=self.speed_var,
+                                     length=120, command=lambda _v: None)
+        self.speed_scale.grid(row=0, column=5, padx=(0, 4))
+
         self.status_var = tk.StringVar(value="")
         self.status_label = ttk.Label(footer, textvariable=self.status_var,
                                       style="Status.TLabel")
-        self.status_label.grid(row=0, column=4, sticky="e")
+        self.status_label.grid(row=0, column=7, sticky="e")
 
     # ------------------------------------------------------------ 焦点顺序
     def _wire_tab_order(self) -> None:
@@ -214,7 +223,13 @@ class AppLayout:
         for index, widget in enumerate(self._tab_order):
             widget.bind("<Tab>", lambda _e, i=index: self._focus_at(i + 1))
             widget.bind("<Shift-Tab>", lambda _e, i=index: self._focus_at(i - 1))
-            widget.bind("<ISO_Left_Tab>", lambda _e, i=index: self._focus_at(i - 1))
+            # <ISO_Left_Tab> 是 X11 的键名，Windows 下 tk 不认，会抛
+            # TclError: bad event type or keysym "ISO_Left_Tab" ——
+            # 仅在支持的平台上绑定，避免整个窗口起不来。
+            try:
+                widget.bind("<ISO_Left_Tab>", lambda _e, i=index: self._focus_at(i - 1))
+            except tk.TclError:
+                pass
 
     def _focus_at(self, index: int) -> str:
         widget = self._tab_order[index % len(self._tab_order)]
