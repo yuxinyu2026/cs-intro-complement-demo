@@ -179,6 +179,19 @@ class AppLayout:
                                         command=self.log.yview)
         self.log_scroll.grid(row=1, column=1, sticky="ns", padx=(0, 6), pady=(0, 8))
         self.log.configure(yscrollcommand=self.log_scroll.set)
+        self.log.bind("<Key>", self._readonly_log_key)
+
+    @staticmethod
+    def _readonly_log_key(event: tk.Event) -> str | None:
+        """日志区保持可选中复制，但拦截改写按键，避免演示时误触改乱文字。"""
+        if event.state & 0x4 and event.keysym.lower() in ("c", "a"):
+            return None
+        if event.keysym in (
+            "Left", "Right", "Up", "Down", "Home", "End",
+            "Prior", "Next", "Shift_L", "Shift_R", "Control_L", "Control_R",
+        ):
+            return None
+        return "break"
 
     # ------------------------------------------------------------ 底部控制条
     def _build_footer(self) -> None:
@@ -219,6 +232,7 @@ class AppLayout:
             self.btn_calc, self.btn_reset,
             self.log,
             self.btn_prev, self.btn_next, self.btn_all,
+            self.btn_play, self.speed_scale,
         ]
         for index, widget in enumerate(self._tab_order):
             widget.bind("<Tab>", lambda _e, i=index: self._focus_at(i + 1))
