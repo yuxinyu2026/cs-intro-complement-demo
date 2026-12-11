@@ -53,7 +53,7 @@ class ComplementApp:
         self.result = None                    # 最近一次 add_steps() 的返回值
         self.step_index = 0                   # 当前播放到第几步
         self._redraw_job = None               # <Configure> 重绘的防抖句柄
-        self.renderer = TapeRenderer(self.canvas)   # 可视化岗提供的渲染器
+        self.renderer = TapeRenderer(self.canvas, theme=self.theme)  # 可视化岗渲染器
         self._play_after_id = None            # 自动播放的 after 句柄
 
         self._bind_events()
@@ -107,17 +107,21 @@ class ComplementApp:
         self.draw_steps()
 
     def _on_destroy(self, event) -> None:
-        if event.widget is self.root and self._redraw_job is not None:
-            try:
-                self.root.after_cancel(self._redraw_job)
-            except tk.TclError:
-                pass
-            self._redraw_job = None
+        if event.widget is self.root:
+            self.pause_playback()
+            self.renderer.close()
+            if self._redraw_job is not None:
+                try:
+                    self.root.after_cancel(self._redraw_job)
+                except tk.TclError:
+                    pass
+                self._redraw_job = None
 
     # ------------------------------------------------------------ 业务
     def calculate(self) -> None:
-        self.pause_playback()
         """校验输入 -> 调 add_steps() -> 画图 + 写日志。非法输入弹提示、保持旧画面。"""
+        self.pause_playback()
+        self.renderer.stop()
         try:
             a, b, width = validate_inputs(
                 self.entry_a.get(), self.entry_b.get(), self.width_var.get()
@@ -152,6 +156,7 @@ class ComplementApp:
 
     def next_step(self) -> None:
         self.pause_playback()
+        self.renderer.stop()
         if not self.result:
             return
         if self.step_index < len(self.result["steps"]) - 1:
@@ -161,6 +166,7 @@ class ComplementApp:
 
     def prev_step(self) -> None:
         self.pause_playback()
+        self.renderer.stop()
         if not self.result:
             return
         if self.step_index > 0:
@@ -170,6 +176,7 @@ class ComplementApp:
 
     def show_all(self) -> None:
         self.pause_playback()
+        self.renderer.stop()
         if not self.result:
             return
         self.step_index = len(self.result["steps"]) - 1
@@ -178,11 +185,21 @@ class ComplementApp:
 
     # ------------------------------------------------------------ 渲染
     def draw_steps(self) -> None:
-        """把当前步骤交给 viz.TapeRenderer 绘制（可视化岗实现）。"""
+        """把当前步骤交给 viz.TapeRenderer 绘制，并刷新右下角步数状态。"""
         self.canvas.delete("all")
         if not self.result:
+            self.ui.set_status("")
             return
         self.renderer.draw(self.result, self.step_index)
+        total = len(self.result["steps"])
+        is_overflow_stage = (
+            self.result["overflow"] and self.step_index >= total - 2
+        )
+        suffix = " · 溢出" if is_overflow_stage else ""
+        self.ui.set_status(
+            f"第 {self.step_index + 1} / {total} 步{suffix}",
+            alert=is_overflow_stage,
+        )
 
     # ------------------------------------------------------------ 自动播放
     def toggle_play(self) -> None:

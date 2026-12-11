@@ -116,12 +116,14 @@ def main() -> int:
     f_mono = make_font("Consolas", 17, False)
     f_tag = make_font("Microsoft YaHei UI", 15, True)
 
+    title_text = "补码引擎对拍结果（tests/verify.py）"
+    sub_text = "core/bitops.py 与 Python 内建整数运算逐项比对；绿色 ✅ 表示全部一致。"
     gdi32.SelectObject(mem_dc, f_title)
     gdi32.SetTextColor(mem_dc, rgb(TITLE))
-    gdi32.TextOutW(mem_dc, pad, 28, "补码引擎对拍结果（tests/verify.py）", 20)
+    gdi32.TextOutW(mem_dc, pad, 28, title_text, len(title_text))
     gdi32.SelectObject(mem_dc, f_sub)
     gdi32.SetTextColor(mem_dc, rgb(MUTED))
-    gdi32.TextOutW(mem_dc, pad, 70, "core/bitops.py 与 Python 内建整数运算逐项比对；绿色 ✅ 表示全部一致。", 40)
+    gdi32.TextOutW(mem_dc, pad, 70, sub_text, len(sub_text))
 
     panels = [("① 8 位全组合：python tests/verify.py", lines8, 110),
               ("② 16 位抽样：python tests/verify.py 16", lines16, 320)]

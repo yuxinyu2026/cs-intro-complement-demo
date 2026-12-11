@@ -50,6 +50,8 @@ user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
 
 SRCCOPY = 0x00CC0020
+PW_CLIENTONLY = 0x00000001
+PW_RENDERFULLCONTENT = 0x00000002
 WM_CLOSE = 0x0010
 
 
@@ -108,8 +110,8 @@ def client_rect(hwnd: int) -> tuple[int, int, int, int]:
     return point.x, point.y, rect.right, rect.bottom
 
 
-def capture(hwnd: int, path: str) -> None:
-    """把窗口客户区当前画面抓成 PNG（精确 1250×760，与 geometry 一致）。"""
+def capture(hwnd: int, path: str, overlay_hwnd: int | None = None) -> None:
+    """把窗口客户区当前画面抓成 PNG（精确 1250×760，优先 PrintWindow 防黑屏/遮挡）。"""
     left, top, width, height = client_rect(hwnd)
     if width <= 0 or height <= 0:
         raise RuntimeError(f"窗口尺寸异常：{width}x{height}")
@@ -119,8 +121,34 @@ def capture(hwnd: int, path: str) -> None:
     bmp = gdi32.CreateCompatibleBitmap(screen_dc, width, height)
     old = gdi32.SelectObject(mem_dc, bmp)
     try:
-        gdi32.BitBlt(mem_dc, 0, 0, width, height,
-                     screen_dc, left, top, SRCCOPY)
+        ok = user32.PrintWindow(wintypes.HWND(hwnd), mem_dc, PW_CLIENTONLY | PW_RENDERFULLCONTENT)
+        if not ok:
+            gdi32.BitBlt(mem_dc, 0, 0, width, height,
+                         screen_dc, left, top, SRCCOPY)
+
+        # 若有子弹窗（如 messagebox），一并用 PrintWindow 合成到对应位置
+        if overlay_hwnd:
+            dlg_rect = wintypes.RECT()
+            if user32.GetWindowRect(wintypes.HWND(overlay_hwnd), ctypes.byref(dlg_rect)):
+                dw = dlg_rect.right - dlg_rect.left
+                dh = dlg_rect.bottom - dlg_rect.top
+                if dw > 0 and dh > 0:
+                    dlg_dc = gdi32.CreateCompatibleDC(screen_dc)
+                    dlg_bmp = gdi32.CreateCompatibleBitmap(screen_dc, dw, dh)
+                    dlg_old = gdi32.SelectObject(dlg_dc, dlg_bmp)
+                    try:
+                        if user32.PrintWindow(wintypes.HWND(overlay_hwnd), dlg_dc, PW_RENDERFULLCONTENT):
+                            # 裁掉 Win10/11 原生对话框外圈 8px 透明阴影（PrintWindow 下呈黑色）
+                            trim_l, trim_t, trim_r, trim_b = 8, 1, 8, 8
+                            cw_d = max(1, dw - trim_l - trim_r)
+                            ch_d = max(1, dh - trim_t - trim_b)
+                            dx = max(0, (width - cw_d) // 2)
+                            dy = max(0, (height - ch_d) // 2)
+                            gdi32.BitBlt(mem_dc, dx, dy, cw_d, ch_d, dlg_dc, trim_l, trim_t, SRCCOPY)
+                    finally:
+                        gdi32.SelectObject(dlg_dc, dlg_old)
+                        gdi32.DeleteObject(dlg_bmp)
+                        gdi32.DeleteDC(dlg_dc)
 
         bmi = BITMAPINFO()
         bmi.bmiHeader.biSize = ctypes.sizeof(BITMAPINFOHEADER)
@@ -225,8 +253,10 @@ def main() -> int:
 
     def shoot_dialog() -> None:
         time.sleep(0.4)                     # 等原生弹窗画完
-        capture(int(root.wm_frame(), 16), os.path.join(out_dir, "invalid_input.png"))
         dialog = find_dialog()
+        capture(int(root.wm_frame(), 16),
+                os.path.join(out_dir, "invalid_input.png"),
+                overlay_hwnd=dialog)
         if dialog:
             user32.PostMessageW(wintypes.HWND(dialog), WM_CLOSE, 0, 0)
 

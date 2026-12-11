@@ -89,7 +89,7 @@ def to_twos_complement_steps(value: int, width: int) -> list:
             "title": "① 最小负数特例",
             "bits": bits,
             "note": (f"{value} 在 {width} 位下没有原码和反码表示"
-                     f"（|{value}|={-value} 需要 {width - 1} 个数值位，再加符号位就超宽），"
+                     f"（|{value}|={-value} 需要 {width} 个数值位，再加符号位就超宽），"
                      f"补码直接规定为 {bits_to_str(bits)}"),
         })
         steps.append({
@@ -126,7 +126,7 @@ def to_twos_complement_steps(value: int, width: int) -> list:
     steps.append({
         "title": "③ 末位加一（补码）",
         "bits": result,
-        "note": "反码加 1 得到补码；若产生向符号位的进位则丢弃（定长截断）",
+        "note": "反码加 1 得到补码；若产生最高位向外的进位则丢弃（定长截断）",
     })
 
     assert result == to_bits(value, width), "求补过程与 to_bits 结果不一致"
@@ -212,14 +212,15 @@ def add_steps(a: int, b: int, width: int = 8) -> dict:
 
     for idx_from_low in range(width):
         pos = width - 1 - idx_from_low
-        partial_sum = sum_bits[:pos + 1] + [None] * pos
+        partial_sum = [None] * pos + sum_bits[pos:]
+        visible_carries = carry_in_each[:min(width, idx_from_low + 2)]
         steps.append({
             "title": f"③ 第 {idx_from_low + 1} 位相加（从右往左）",
             "note": (f"{a_bits[pos]} + {b_bits[pos]} + 进位 {carry_in_each[idx_from_low]}"
                      f" = {a_bits[pos] + b_bits[pos] + carry_in_each[idx_from_low]}"
                      f"，本位写 {sum_bits[pos]}，向高位进位 {carry_bits[idx_from_low + 1]}"),
             "a_bits": a_bits, "b_bits": b_bits, "sum_bits": partial_sum,
-            "carry_bits": carry_in_each, "highlight": pos,
+            "carry_bits": visible_carries, "highlight": pos,
         })
 
     steps.append({

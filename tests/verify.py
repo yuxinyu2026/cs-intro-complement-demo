@@ -64,6 +64,17 @@ def verify_width(width: int, samples: int = None) -> tuple:
             fails.append((a, b, "result", r["result_signed"], bits_to_int(expect_bits)))
         elif check_overflow(a, b, r["result_signed"], width) != expect_overflow:
             fails.append((a, b, "check_overflow", None, expect_overflow))
+        elif len(r["steps"]) != width + 4:
+            fails.append((a, b, "steps_len", len(r["steps"]), width + 4))
+        else:
+            # 校验逐位相加的每一步快照：长度必须等于 width，且高位为 None、低位与结果一致
+            for idx_from_low in range(width):
+                pos = width - 1 - idx_from_low
+                st = r["steps"][2 + idx_from_low]
+                expect_partial = [None] * pos + expect_bits[pos:]
+                if st["sum_bits"] != expect_partial or st["highlight"] != pos:
+                    fails.append((a, b, f"step_{idx_from_low}", st["sum_bits"], expect_partial))
+                    break
         if len(fails) >= 5:
             break
     return len(pairs), fails

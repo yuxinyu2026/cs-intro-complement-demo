@@ -124,7 +124,7 @@ if value == -(1 << (width - 1)):
         "title": "① 最小负数特例",
         "bits": to_bits(value, width),
         "note": (f"{value} 在 {width} 位下没有原码和反码表示"
-                 f"（|{value}|={-value} 需要 {width - 1} 个数值位，再加符号位就超宽），"
+                 f"（|{value}|={-value} 需要 {width} 个数值位，再加符号位就超宽），"
                  f"补码直接规定为 {bits_to_str(bits)}"),
     })
     steps.append({
