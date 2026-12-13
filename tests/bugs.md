@@ -12,7 +12,7 @@
 | BUG-03 | 中 | `main.py` 步骤日志 | **已修复** | `55215d8`（PR #8） |
 | BUG-04 | 低 | `core/bitops.py` 溢出接口 | 待评估 | —（接口健壮性建议） |
 | BUG-05 | 高 | `ui/layout.py` 键位绑定 | **已修复** | `520b04a`（PR #12 合并时） |
-| BUG-06 | 高 | `core/bitops.py` / `viz/anim.py` / `main.py` 单步与状态 | **已修复** | 待合入最终修复 PR（本地已回归通过） |
+| BUG-06 | 高 | `core/bitops.py` / `viz/anim.py` / `main.py` 单步与状态 | **已修复** | `620e099`（PR #16） |
 
 ---
 
