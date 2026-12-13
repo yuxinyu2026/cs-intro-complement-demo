@@ -61,6 +61,8 @@ def font(size, bold=False):
    做 45ms 防抖重绘；窗口 `minsize(1000, 640)` 防止拖太小。
 
 另外：日志 `tk.Text` 的 Tab 被重定向到下一个控件（`_wire_tab_order`），不会往日志里插制表符。
+日志同时是**只读**的：`<Key>` 拦掉输入 / 退格 / 删除 / 粘贴，`<<Paste>>`、`<<Cut>>`、`<<Clear>>`
+与 X11 中键也单独兜底；只保留 `Ctrl+C`、`Ctrl+A`、`Ctrl+Insert` 和方向键，课堂演示误触改不乱文字。
 
 ## 六、截图（已入库）
 
@@ -86,12 +88,24 @@ python tools/shoot_ui.py
 
 ```bash
 python main.py                 # 窗口正常打开
-python -m py_compile ui/layout.py ui/theme.py ui/validation.py main.py
+python tools/ui_smoke.py       # 启动 / 拉伸 / Tab / 日志只读 / abc / 128 一次跑完
+python -m py_compile ui/layout.py ui/theme.py ui/validation.py main.py tools/ui_smoke.py
 python tools/shoot_ui.py       # 6 张截图重新生成
 ```
 
-- [x] `python main.py` 起窗口无 traceback
+- [x] `python main.py` 起窗口无 traceback（Windows 实机）
 - [x] 拖边缘放大 / 缩小，位格跟着重排、不错位
-- [x] `abc`、`200`、空值都有提示且不崩
+- [x] `abc`、`128`（超出 8 位）、空值都有提示且不崩
 - [x] 8 / 16 位切换正常，范围提示同步
+- [x] Tab / Shift+Tab 焦点顺序完整（含自动播放、调速）
+- [x] 日志只读但可复制（Ctrl+C / Ctrl+Insert）
 - [x] 3 张交付截图进 `images/`
+- [x] `python tools/ui_smoke.py` 全 PASS
+
+## 八、Review 复核（2026-12-13）
+
+| Review 意见 | 处理 |
+|---|---|
+| `_tab_order` 漏了后来加上的 `btn_play` / `speed_scale` | 主线 `620e099` 已补入；本次改为按属性探测追加，viz 控件以后增减都不会漏或崩 |
+| 右侧日志 `tk.Text` 可编辑，课堂演示会改乱 | 键盘写入已拦；本次补堵 `<<Paste>>` / `<<Cut>>` / `<<Clear>>` / X11 中键，保留 `Ctrl+C`、`Ctrl+A`、`Ctrl+Insert` |
+| 提 PR 前没在 Windows 实机跑过 | 新增 `tools/ui_smoke.py`，一条命令覆盖启动、拉伸、Tab、日志只读、`abc` / `128` 弹窗 |
