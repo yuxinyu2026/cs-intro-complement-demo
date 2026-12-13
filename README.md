@@ -12,6 +12,8 @@
 ![主界面](images/main_ui.png)
 ![溢出演示](images/main_ui_overflow.png)
 
+> 🎬 **完整演示视频（14 班 18 组）**：[`images/demo_14ban18zu.mp4`](images/demo_14ban18zu.mp4)（点击后 GitHub 可直接在线播放，也可用 URL 末尾加 `?raw=true` 下载）
+
 ---
 
 ## 一、项目简介
