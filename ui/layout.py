@@ -179,18 +179,32 @@ class AppLayout:
                                         command=self.log.yview)
         self.log_scroll.grid(row=1, column=1, sticky="ns", padx=(0, 6), pady=(0, 8))
         self.log.configure(yscrollcommand=self.log_scroll.set)
+
+        # 日志只读：<Key> 拦键盘写入；<<Paste>> / <<Cut>> / <<Clear>> 与 X11 中键
+        # 不经过普通按键，单独堵死，保证课堂演示时怎么误触都改不乱日志。
         self.log.bind("<Key>", self._readonly_log_key)
+        for sequence in ("<<Paste>>", "<<Cut>>", "<<Clear>>", "<Button-2>"):
+            self.log.bind(sequence, self._block_log_write)
 
     @staticmethod
     def _readonly_log_key(event: tk.Event) -> str | None:
-        """日志区保持可选中复制，但拦截改写按键，避免演示时误触改乱文字。"""
-        if event.state & 0x4 and event.keysym.lower() in ("c", "a"):
+        """日志区保持可选中复制，但拦截改写按键，避免演示时误触改乱文字。
+
+        放行：Ctrl+C / Ctrl+A / Ctrl+Insert（复制、全选）与方向键、翻页键；
+        其余按键一律 break，粘贴、删除、输入都进不来。
+        """
+        if event.state & 0x4 and event.keysym.lower() in ("c", "a", "insert"):
             return None
         if event.keysym in (
             "Left", "Right", "Up", "Down", "Home", "End",
             "Prior", "Next", "Shift_L", "Shift_R", "Control_L", "Control_R",
         ):
             return None
+        return "break"
+
+    @staticmethod
+    def _block_log_write(_event=None) -> str:
+        """拦截虚拟的粘贴 / 剪切 / 清空事件。"""
         return "break"
 
     # ------------------------------------------------------------ 底部控制条
@@ -222,24 +236,30 @@ class AppLayout:
 
     # ------------------------------------------------------------ 焦点顺序
     def _wire_tab_order(self) -> None:
-        """显式规定 Tab 顺序：输入 → 位宽 → 计算 / 重置 → 日志 → 步进按钮。
+        """显式规定 Tab 顺序：输入 → 位宽 → 计算 / 重置 → 日志 → 步进 → 播放。
 
         日志是 tk.Text，默认 Tab 会插入制表符；这里把 Tab 变成“下一个控件”，
         既保证键盘可达，也避免把日志内容改乱。
+
+        自动播放 / 调速是可视化岗后加的控件，用 getattr 探测后追加：
+        即使以后 viz 移除这两个控件，Tab 顺序也不会因 AttributeError 崩掉。
         """
         self._tab_order = [
             self.entry_a, self.entry_b, self.width_box,
             self.btn_calc, self.btn_reset,
             self.log,
             self.btn_prev, self.btn_next, self.btn_all,
-            self.btn_play, self.speed_scale,
         ]
+        for name in ("btn_play", "speed_scale"):
+            widget = getattr(self, name, None)
+            if widget is not None:
+                self._tab_order.append(widget)
+
         for index, widget in enumerate(self._tab_order):
             widget.bind("<Tab>", lambda _e, i=index: self._focus_at(i + 1))
             widget.bind("<Shift-Tab>", lambda _e, i=index: self._focus_at(i - 1))
-            # <ISO_Left_Tab> 是 X11 的键名，Windows 下 tk 不认，会抛
-            # TclError: bad event type or keysym "ISO_Left_Tab" ——
-            # 仅在支持的平台上绑定，避免整个窗口起不来。
+            # <ISO_Left_Tab> 是 X11 的键名，Windows 下部分 Tk 版本不认识；
+            # 仅在支持的平台绑定，避免整个窗口起不来。
             try:
                 widget.bind("<ISO_Left_Tab>", lambda _e, i=index: self._focus_at(i - 1))
             except tk.TclError:
