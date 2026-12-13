@@ -219,6 +219,11 @@ def build():
     r = tb.text_frame.paragraphs[0].add_run()
     r.text = "2026-12-05"
     set_font(r, size=14, color=MUTED)
+
+    tb = s.shapes.add_textbox(Inches(6.6), Inches(6.35), Inches(6), Inches(0.4))
+    r = tb.text_frame.paragraphs[0].add_run()
+    r.text = "汇报人：冯思杭　学号：2610251365"
+    set_font(r, size=14, color=DARK)
     notes(s, "开场 10 秒：我们组做的不是计算器，是把补码运算的每一步摊开给人看。")
 
     # ---------------------------------------------------------------- 2 痛点与答案
